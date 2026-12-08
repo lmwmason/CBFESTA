@@ -3,6 +3,7 @@ import { Link, Navigate } from "react-router-dom";
 import { ArrowRight, Check, Lock, QrCode, ScrollText } from "lucide-react";
 import { api } from "../../lib/supabase/client";
 import { useAuth } from "../auth/auth-context";
+import { CountUp } from "./CountUp";
 import { KINGDOM, useGameHome, type Home } from "./api";
 import "./game.css";
 
@@ -34,9 +35,9 @@ export function GamePage() {
       {home.truth_unlocked && home.phase !== "ended" && <Condition home={home} reload={reload} />}
       <Gauge value={home.gauge} />
       <section className="g-card g-score">
-        <div><small>총애 포인트</small><b>{(mine?.score ?? 0).toLocaleString()}</b></div>
+        <div><small>총애 포인트</small><b><CountUp value={mine?.score ?? 0} /></b></div>
         <div><small>왕국 순위</small><b>{home.team.rank ?? "-"}위</b></div>
-        <div><small>내 기여</small><b>{home.my_points.toLocaleString()}</b></div>
+        <div><small>내 기여</small><b><CountUp value={home.my_points} /></b></div>
       </section>
       <Ranking home={home} />
 
@@ -66,7 +67,7 @@ export function Gauge({ value }: { value: number }) {
   const tone = value >= 80 ? "danger" : value >= 50 ? "warn" : "ok";
   return (
     <section className="g-card" aria-label="재난 게이지">
-      <div className="g-row"><b>재난 게이지</b><span className={`g-tone ${tone}`}>{value.toFixed(1)}%</span></div>
+      <div className="g-row"><b>재난 게이지</b><span className={`g-tone ${tone}`}><CountUp value={value} decimals={1} />%</span></div>
       <div className="g-bar" role="progressbar" aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={100}><i className={tone} style={{ width: `${value}%` }} /></div>
       <small>시간이 지나면 오르고, 부스에 참여할 때마다 내려가요. 100%가 되면 모두 소멸해요.</small>
     </section>

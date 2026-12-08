@@ -3,11 +3,11 @@ import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { ArrowLeft, QrCode, Users } from "lucide-react";
 import { api } from "../../lib/supabase/client";
 import { useAuth } from "../auth/auth-context";
+import { Live } from "./Live";
 import { useGameHome, type Mission } from "./api";
 import "./game.css";
 
 const SCAN_KINDS = ["scan", "party_scan"];
-// Mini-games that need live 5-player sync are not built yet; operators can mark them solved from the admin console.
 const LIVE_KINDS = ["relay", "timing", "pipe", "tablet", "similarity"];
 
 export function MissionPage() {
@@ -38,7 +38,7 @@ export function MissionPage() {
           {!needGate && m.kind === "quiz" && <Quiz m={m} onDone={reload} />}
           {!needGate && m.kind === "equation" && <Equation m={m} onDone={reload} ready={(m.party ?? 0) >= need} />}
           {SCAN_KINDS.includes(m.kind ?? "") && <ScanProgress m={m} />}
-          {LIVE_KINDS.includes(m.kind ?? "") && !needGate && <section className="g-card"><h2>준비 중인 미션</h2><p className="g-muted">이 미션은 현장에서 운영진이 함께 확인해 줘요. 운영진에게 문의해 주세요.</p></section>}
+          {LIVE_KINDS.includes(m.kind ?? "") && !needGate && <Live id={m.id} kind={m.kind ?? ""} onSolved={() => void reload()} />}
         </>
       )}
       {m.status === "active" && <Link className="g-fab" to="/check-in"><QrCode /> QR 스캔</Link>}
@@ -72,7 +72,7 @@ function Code({ m, onDone }: { m: Mission; onDone: () => Promise<void> }) {
       {Array.isArray(cfg.targets) && <Runes cfg={cfg} />}
       <input value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="정답 입력" inputMode={cfg.digits ? "numeric" : "text"} maxLength={20} enterKeyHint="send" />
       {msg && <p className="g-error">{msg}</p>}
-      <button className="primary-action" disabled={busy || !answer.trim()}>제출</button>
+      <button className="primary-action g-sticky" disabled={busy || !answer.trim()}>제출</button>
     </form>
   );
 }
@@ -114,7 +114,7 @@ function Quiz({ m, onDone }: { m: Mission; onDone: () => Promise<void> }) {
         </fieldset>
       ))}
       {msg && <p className="g-error">{msg}</p>}
-      <button className="primary-action" disabled={busy || picked.filter((v) => v !== undefined).length < qs.length} onClick={() => void send()}>제출</button>
+      <button className="primary-action g-sticky" disabled={busy || picked.filter((v) => v !== undefined).length < qs.length} onClick={() => void send()}>제출</button>
     </section>
   );
 }
@@ -153,7 +153,7 @@ function Equation({ m, onDone, ready }: { m: Mission; onDone: () => Promise<void
       <div className="g-two"><button type="button" className={`secondary-action ${pow ? "g-picked" : ""}`} onClick={() => setPow(!pow)}>지수 칸에 올리기</button>
         <button type="button" className="secondary-action" onClick={() => { setToks(toks.slice(0, -1)); setPow(false); }}>한 칸 지우기</button></div>
       {msg && <p className="g-error">{msg}</p>}
-      <button className="primary-action" disabled={busy || toks.length === 0} onClick={() => void send()}>제출</button>
+      <button className="primary-action g-sticky" disabled={busy || toks.length === 0} onClick={() => void send()}>제출</button>
     </section>
   );
 }

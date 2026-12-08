@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect, react-hooks/purity */
 import { useCallback, useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { api } from "../../lib/supabase/client";
@@ -70,6 +71,7 @@ export function GameAdminPage() {
           <Force ov={ov} onSubmit={(mission_id, team_id) => void run(() => post("force-complete", { mission_id, team_id }), "미션을 완료 처리했어요.", "이 미션을 강제로 완료 처리할까요? 점수가 지급돼요.")} />
         </section>
         <QrManager festival={f} missions={ov.missions} />
+        <ContentEditor festival={f} missions={ov.missions} />
       </>}
     </main>
   );
@@ -133,6 +135,59 @@ function QrManager({ festival, missions }: { festival: number; missions: Overvie
       </div>
       {err && <p className="form-error">{err}</p>}
       <div className="g-qr-grid">{rows.map((r) => <figure key={r.id}><img src={r.img} alt={r.label} /><figcaption><b>{r.label}</b><small>{r.kind}{r.kind === "mission" ? ` · 슬롯 ${r.slot}` : ""}</small></figcaption></figure>)}</div>
+    </section>
+  );
+}
+
+type MissionDoc = { title: string; location: string | null; hint: string | null; intro_text: string | null; outro_text: string | null; public_config: unknown; secret_config: unknown };
+type Paper = { number: number; foreign_text: string; language: string; answer_ko: string };
+
+/** 미션 문구·정답·퀴즈, 황혼의 종이 문구를 배포 없이 고친다. 퀴즈 문항은 public_config.questions / secret_config.answers. */
+function ContentEditor({ festival, missions }: { festival: number; missions: Overview["missions"] }) {
+  const [id, setId] = useState(0);
+  const [doc, setDoc] = useState<MissionDoc | null>(null);
+  const [pub, setPub] = useState(""); const [sec, setSec] = useState("");
+  const [papers, setPapers] = useState<Paper[]>([]);
+  const [msg, setMsg] = useState("");
+  useEffect(() => { void api<Paper[]>(`/game/admin/${festival}/papers`).then(setPapers).catch(() => undefined); }, [festival]);
+  const pick = async (v: number) => {
+    setId(v); setMsg("");
+    if (!v) { setDoc(null); return; }
+    const d = await api<MissionDoc>(`/game/admin/${festival}/missions/${v}`);
+    setDoc(d); setPub(JSON.stringify(d.public_config, null, 2)); setSec(JSON.stringify(d.secret_config, null, 2));
+  };
+  const save = async () => {
+    if (!doc) return;
+    try { await api(`/game/admin/${festival}/missions/${id}`, { ...doc, public_config: JSON.parse(pub), secret_config: JSON.parse(sec) }, "PUT"); setMsg("저장했어요."); }
+    catch (e) { setMsg(e instanceof SyntaxError ? "JSON 형식이 올바르지 않아요." : e instanceof Error ? e.message : "저장하지 못했어요."); }
+  };
+  const savePaper = async (p: Paper) => { try { await api(`/game/admin/${festival}/papers/${p.number}`, p, "PUT"); setMsg(`종이 ${p.number}번을 저장했어요.`); } catch (e) { setMsg(e instanceof Error ? e.message : "저장하지 못했어요."); } };
+  const set = (k: keyof MissionDoc) => (e: { target: { value: string } }) => doc && setDoc({ ...doc, [k]: e.target.value });
+  return (
+    <section className="g-card">
+      <h2>5. 문구·정답·퀴즈 수정</h2>
+      <select value={id} onChange={(e) => void pick(Number(e.target.value))} aria-label="미션"><option value={0}>미션 선택</option>{missions.map((x) => <option key={x.id} value={x.id}>{x.key}-{x.seq} {x.title}</option>)}</select>
+      {doc && <div className="g-stack">
+        <label className="g-field">제목<input value={doc.title} onChange={set("title")} /></label>
+        <label className="g-field">장소<input value={doc.location ?? ""} onChange={set("location")} /></label>
+        <label className="g-field">시작 힌트<input value={doc.hint ?? ""} onChange={set("hint")} /></label>
+        <label className="g-field">시작 대사<textarea rows={3} value={doc.intro_text ?? ""} onChange={set("intro_text")} /></label>
+        <label className="g-field">해결 후 대사(단서)<textarea rows={3} value={doc.outro_text ?? ""} onChange={set("outro_text")} /></label>
+        <label className="g-field">공개 설정(JSON)<textarea rows={8} value={pub} onChange={(e) => setPub(e.target.value)} spellCheck={false} /></label>
+        <label className="g-field">비공개 설정(JSON · 정답/힌트)<textarea rows={8} value={sec} onChange={(e) => setSec(e.target.value)} spellCheck={false} /></label>
+        <button className="primary-action" onClick={() => void save()}>저장</button>
+      </div>}
+      <h3>황혼의 종이 8장</h3>
+      {papers.map((p, i) => (
+        <div key={p.number} className="g-inline">
+          <b>{p.number}</b>
+          <input value={p.foreign_text} aria-label="외국어 문구" onChange={(e) => setPapers(papers.map((x, j) => (j === i ? { ...x, foreign_text: e.target.value } : x)))} />
+          <input value={p.language} aria-label="언어" onChange={(e) => setPapers(papers.map((x, j) => (j === i ? { ...x, language: e.target.value } : x)))} />
+          <input value={p.answer_ko} aria-label="정답(한국어)" onChange={(e) => setPapers(papers.map((x, j) => (j === i ? { ...x, answer_ko: e.target.value } : x)))} />
+          <button className="secondary-action" onClick={() => void savePaper(p)}>저장</button>
+        </div>
+      ))}
+      {msg && <p className="g-muted" role="status">{msg}</p>}
     </section>
   );
 }

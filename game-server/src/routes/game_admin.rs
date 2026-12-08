@@ -23,6 +23,9 @@ pub fn router() -> Router<AppState> {
         .route("/game/admin/{f}/force-complete", post(force_complete))
         .route("/game/admin/{f}/qr", get(qr_list).post(qr_create))
         .route("/game/admin/{f}/egg", post(egg))
+        .route("/game/admin/{f}/missions/{id}", get(mission_get).put(mission_put))
+        .route("/game/admin/{f}/papers", get(papers_get))
+        .route("/game/admin/{f}/papers/{n}", axum::routing::put(paper_put))
         .route("/game/spotlight", post(spotlight))
 }
 
@@ -265,4 +268,42 @@ async fn spotlight(State(s): State<AppState>, AuthUser(u): AuthUser, Json(b): Js
     award(&mut tx, b.team_id, 50, "spotlight", Some(b.booth_id), "신의 주목", Some(u), None, Some(format!("신의 주목! {name}에서 놀라운 성과를 냈어요. +50점"))).await?;
     tx.commit().await?;
     Ok(Json(json!({ "remaining": 2 - used })))
+}
+
+/// Operators edit mission copy, hints, answers, quiz questions and images without a deploy.
+async fn mission_get(State(s): State<AppState>, AuthUser(u): AuthUser, Path((f, id)): Path<(i64, i64)>) -> ApiResult<Json<Value>> {
+    require_admin(&s.pool, u, f).await?;
+    let r = sqlx::query("select title, location, hint, intro_text, outro_text, public_config, secret_config from public.missions where id = $1 and festival_id = $2").bind(id).bind(f).fetch_optional(&s.pool).await?
+        .ok_or_else(|| ApiError::bad("없는 미션이에요."))?;
+    Ok(Json(json!({ "title": r.get::<String, _>(0), "location": r.get::<Option<String>, _>(1), "hint": r.get::<Option<String>, _>(2), "intro_text": r.get::<Option<String>, _>(3),
+        "outro_text": r.get::<Option<String>, _>(4), "public_config": r.get::<Value, _>(5), "secret_config": r.get::<Value, _>(6) })))
+}
+
+#[derive(Deserialize)]
+struct MissionEdit { title: String, location: Option<String>, hint: Option<String>, intro_text: Option<String>, outro_text: Option<String>, public_config: Value, secret_config: Value }
+
+async fn mission_put(State(s): State<AppState>, AuthUser(u): AuthUser, Path((f, id)): Path<(i64, i64)>, Json(b): Json<MissionEdit>) -> ApiResult<Json<Value>> {
+    require_admin(&s.pool, u, f).await?;
+    if !b.public_config.is_object() || !b.secret_config.is_object() { return Err(ApiError::bad("설정은 JSON 객체여야 해요.")); }
+    let n = sqlx::query("update public.missions set title = $3, location = $4, hint = $5, intro_text = $6, outro_text = $7, public_config = $8, secret_config = $9 where id = $1 and festival_id = $2")
+        .bind(id).bind(f).bind(&b.title).bind(&b.location).bind(&b.hint).bind(&b.intro_text).bind(&b.outro_text).bind(&b.public_config).bind(&b.secret_config).execute(&s.pool).await?.rows_affected();
+    if n == 0 { return Err(ApiError::bad("없는 미션이에요.")); }
+    Ok(Json(json!({ "ok": true })))
+}
+
+async fn papers_get(State(s): State<AppState>, AuthUser(u): AuthUser, Path(f): Path<i64>) -> ApiResult<Json<Value>> {
+    require_admin(&s.pool, u, f).await?;
+    let rows = sqlx::query("select number, foreign_text, language, answer_ko from public.dusk_papers where festival_id = $1 order by number").bind(f).fetch_all(&s.pool).await?;
+    Ok(Json(json!(rows.iter().map(|r| json!({ "number": r.get::<i32, _>(0), "foreign_text": r.get::<String, _>(1), "language": r.get::<String, _>(2), "answer_ko": r.get::<String, _>(3) })).collect::<Vec<_>>())))
+}
+
+#[derive(Deserialize)]
+struct PaperEdit { foreign_text: String, language: String, answer_ko: String }
+
+async fn paper_put(State(s): State<AppState>, AuthUser(u): AuthUser, Path((f, n)): Path<(i64, i32)>, Json(b): Json<PaperEdit>) -> ApiResult<Json<Value>> {
+    require_admin(&s.pool, u, f).await?;
+    if b.foreign_text.trim().is_empty() || b.answer_ko.trim().is_empty() { return Err(ApiError::bad("문구와 정답을 모두 입력해 주세요.")); }
+    sqlx::query("update public.dusk_papers set foreign_text = $3, language = $4, answer_ko = $5 where festival_id = $1 and number = $2")
+        .bind(f).bind(n).bind(b.foreign_text.trim()).bind(b.language.trim()).bind(b.answer_ko.trim()).execute(&s.pool).await?;
+    Ok(Json(json!({ "ok": true })))
 }

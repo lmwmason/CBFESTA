@@ -83,7 +83,7 @@ async fn main() -> anyhow::Result<()> {
     let app = Router::new()
         .route("/healthz", get(healthz))
         .nest_service("/files", files)
-        .nest("/api", routes::auth::router().merge(routes::game::router()).merge(routes::game_admin::router()).merge(routes::db::router()).merge(routes::rpc::router()).merge(routes::realtime::router()).merge(routes::upload::router()))
+        .nest("/api", routes::auth::router().merge(routes::game::router()).merge(routes::game_admin::router()).merge(routes::minigame::router()).merge(routes::db::router()).merge(routes::rpc::router()).merge(routes::realtime::router()).merge(routes::upload::router()))
         .layer(cors)
         .layer(CompressionLayer::new())
         .layer(RequestBodyLimitLayer::new(12 * 1024 * 1024))

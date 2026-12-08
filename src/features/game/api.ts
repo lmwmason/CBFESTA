@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect, react-hooks/purity */
 import { useCallback, useEffect, useState } from "react";
 import { api, supabase } from "../../lib/supabase/client";
 
