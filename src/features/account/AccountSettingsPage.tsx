@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Save, Upload, UserRound } from "lucide-react";
-import type { User } from "@supabase/supabase-js";
+import type { User } from "../../lib/supabase/client";
 import { Link, Navigate } from "react-router-dom";
 import { uploadAvatar } from "../../lib/supabase/services";
 import { useAuth } from "../auth/auth-context";

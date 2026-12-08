@@ -17,7 +17,6 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.117.1",
     "lucide-react": "1.48.0",
     "motion": "13.4.3",
     "qr-scanner": "^1.4.2",

@@ -165,6 +165,8 @@ export function StudentCheckinPage() {
       ({ data }) => {
         try {
           const scannedUrl = new URL(data);
+          // Game QR codes (/q/<token>) share this one scanner with booth check-in codes.
+          if (/^\/q\/[A-Za-z0-9]{32,128}$/.test(scannedUrl.pathname)) { navigate(scannedUrl.pathname); return; }
           const scannedCode = scannedUrl.searchParams.get("code");
           const scannedBooth = scannedUrl.searchParams.get("booth");
           const scannedLogo = scannedUrl.searchParams.get("logo");

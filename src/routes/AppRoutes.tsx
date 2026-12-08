@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import {
   AlertTriangle,
@@ -46,6 +46,12 @@ import {
   updateQueueEntry,
 } from "../lib/supabase/services";
 import { AdminDashboard, BoothDashboard } from "../RoleDashboards";
+const GamePage = lazy(() => import("../features/game/GamePage").then((m) => ({ default: m.GamePage })));
+const MissionPage = lazy(() => import("../features/game/MissionPage").then((m) => ({ default: m.MissionPage })));
+const ScanPage = lazy(() => import("../features/game/ScanPage").then((m) => ({ default: m.ScanPage })));
+const BoardPage = lazy(() => import("../features/game/BoardPage").then((m) => ({ default: m.BoardPage })));
+const GameAdminPage = lazy(() => import("../features/game/GameAdminPage").then((m) => ({ default: m.GameAdminPage })));
+const BoothGamePage = lazy(() => import("../features/game/BoothGamePage").then((m) => ({ default: m.BoothGamePage })));
 import { AuthSheet } from "../features/auth/AuthSheet";
 import { AccountSettingsPage } from "../features/account/AccountSettingsPage";
 import { MyTeamPage } from "../features/team/MyTeamPage";
@@ -1177,8 +1183,15 @@ function StudentRoute({ children }: { children: ReactNode }) {
 }
 export function AppRoutes({ home }: { home: ReactNode }) {
   return (
+    <Suspense fallback={<Loading />}>
     <Routes>
       <Route path="/" element={<StudentRoute>{home}</StudentRoute>} />
+      <Route path="/game" element={<GamePage />} />
+      <Route path="/game/missions/:id" element={<MissionPage />} />
+      <Route path="/q/:token" element={<ScanPage />} />
+      <Route path="/board/:festival" element={<BoardPage />} />
+      <Route path="/admin/game" element={<RoleRoute allow={["owner", "admin"]}><AdminShell><GameAdminPage /></AdminShell></RoleRoute>} />
+      <Route path="/booth/game" element={<RoleRoute allow={["owner", "admin", "booth_operator"]}><BoothGamePage /></RoleRoute>} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/account" element={<AccountSettingsPage />} />
       <Route path="/report" element={<StudentRoute><ReportPage /></StudentRoute>} />
@@ -1345,5 +1358,6 @@ export function AppRoutes({ home }: { home: ReactNode }) {
       />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
   );
 }

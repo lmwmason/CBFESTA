@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { Session, User } from '@supabase/supabase-js';
+import type { Session, User } from '../../lib/supabase/client';
 import type { Tables } from '../../lib/supabase/database.types';
 
 export type FestivalRole = 'owner' | 'admin' | 'staff' | 'booth_operator' | 'participant';

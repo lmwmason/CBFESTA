@@ -982,6 +982,7 @@ export type Database = {
       }
       teams: {
         Row: {
+          kingdom_key: string | null
           created_at: string
           festival_id: number
           id: number
@@ -993,6 +994,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          kingdom_key?: string | null
           created_at?: string
           festival_id: number
           id?: never
@@ -1004,6 +1006,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          kingdom_key?: string | null
           created_at?: string
           festival_id?: number
           id?: never

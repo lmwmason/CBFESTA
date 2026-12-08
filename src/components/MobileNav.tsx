@@ -1,4 +1,4 @@
-import { CalendarDays, Home, QrCode, ShieldCheck, Store } from "lucide-react";
+import { Home, QrCode, ShieldCheck, Store, Swords } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../features/auth/auth-context";
 import { roleRoute } from "../lib/roleRoute";
@@ -7,14 +7,14 @@ export function MobileNav() {
   const { user, activeMembership } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  if (!user && location.pathname === "/") return null;
+  if ((!user && location.pathname === "/") || location.pathname.startsWith("/board/")) return null;
   const accountTarget = user ? roleRoute(activeMembership?.role) : "/login";
   const leading = [
     { icon: Home, label: "홈", to: "/" },
     { icon: Store, label: "부스", to: "/booths" },
   ];
   const trailing = [
-    { icon: CalendarDays, label: "일정", to: "/schedule" },
+    { icon: Swords, label: "게임", to: "/game" },
     { icon: ShieldCheck, label: "내 정보", to: accountTarget },
   ];
   return (
@@ -22,7 +22,7 @@ export function MobileNav() {
       {leading.map((item) => (
         <button
           key={item.to}
-          className={location.pathname === item.to ? "active" : ""}
+          className={location.pathname === item.to || (item.to === "/game" && location.pathname.startsWith("/game/")) ? "active" : ""}
           onClick={() => navigate(item.to)}
         >
           <item.icon />
@@ -35,7 +35,7 @@ export function MobileNav() {
       {trailing.map((item) => (
         <button
           key={item.to}
-          className={location.pathname === item.to ? "active" : ""}
+          className={location.pathname === item.to || (item.to === "/game" && location.pathname.startsWith("/game/")) ? "active" : ""}
           onClick={() => navigate(item.to)}
         >
           <item.icon />

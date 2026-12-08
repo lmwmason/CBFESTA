@@ -5,8 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { Session } from "@supabase/supabase-js";
-import { isSupabaseConfigured, supabase } from "../../lib/supabase/client";
+import { fetchMe, isSupabaseConfigured, supabase, type Session } from "../../lib/supabase/client";
 import { AuthContext, type AuthValue, type FestivalRole, type Membership } from "./auth-context";
 const ACTIVE_FESTIVAL_KEY = "cbfesta.activeFestivalId";
 const LOGIN_EMAIL_DOMAIN = "cbfesta.local";
@@ -27,42 +26,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const refreshMemberships = useCallback(async () => {
-    if (!supabase) return;
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) {
+    // One request returns the profile, memberships and roles (profiles are kept in sync by a DB trigger).
+    const me = await fetchMe();
+    if (!me) {
       setMemberships([]);
       setRolesByFestival({});
       return;
     }
-    await supabase.from("profiles").upsert(
-      {
-        id: user.id,
-        display_name:
-          user.user_metadata.full_name ??
-          user.user_metadata.login_id ??
-          user.email?.split("@")[0] ??
-          "사용자",
-        student_number: user.user_metadata.student_number ?? null,
-        avatar_url: user.user_metadata.avatar_url ?? null,
-      },
-      { onConflict: "id" },
-    );
-    const [{ data, error }, { data: roleRows, error: roleError }] = await Promise.all([
-      supabase
-      .from("festival_members")
-      .select("*, festivals(*)")
-      .eq("user_id", user.id)
-      .order("created_at"),
-      supabase.from("festival_member_roles").select("festival_id, role").eq("user_id", user.id),
-    ]);
-    if (error ?? roleError) throw error ?? roleError;
-    const next = (data ?? []) as Membership[];
+    const next = (me.memberships ?? []) as Membership[];
     setMemberships(next);
-    setRolesByFestival((roleRows ?? []).reduce<Record<number, FestivalRole[]>>((all, item) => { (all[item.festival_id] ??= []).push(item.role as FestivalRole); return all; }, {}));
-    if (next[0])
-      setActiveFestivalId((current) => current ?? next[0].festival_id);
+    setRolesByFestival(
+      (me.roles ?? []).reduce((all: Record<number, FestivalRole[]>, item: { festival_id: number; role: string }) => {
+        (all[item.festival_id] ??= []).push(item.role as FestivalRole);
+        return all;
+      }, {}),
+    );
+    if (next[0]) setActiveFestivalId((current) => current ?? next[0].festival_id);
   }, []);
 
   useEffect(() => {

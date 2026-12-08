@@ -32,7 +32,7 @@ import {
 import { useAuth } from "./features/auth/auth-context";
 import { getCategoryIcon } from "./lib/categoryIcons";
 import { AccountMenu } from "./components/AccountMenu";
-import type { User } from "@supabase/supabase-js";
+import type { User } from "./lib/supabase/client";
 
 const HIGHLIGHT_VIDEOS = ["sEYQhS_GXsc", "TaY_Dk2yrqQ", "hETNL9O-Lng", "l31U7ixIOLI"];
 
