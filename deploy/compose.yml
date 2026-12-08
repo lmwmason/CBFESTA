@@ -6,6 +6,7 @@ services:
       POSTGRES_USER: cbfesta
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       POSTGRES_DB: cbfesta
+      SEED_SQL_B64: ${SEED_SQL_B64:-}
     command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=256MB"]
     volumes:
       - pgdata:/var/lib/postgresql/data
