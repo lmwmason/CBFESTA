@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod cats;
 pub mod db;
 pub mod game;
 pub mod game_admin;

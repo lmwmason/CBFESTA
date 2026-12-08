@@ -7,7 +7,7 @@ import { KINGDOM } from "./api";
 import "./game.css";
 
 type Overview = {
-  missions: { id: number; key: string; seq: number; title: string; kind: string }[];
+  missions: { id: number; key: string; seq: number; title: string; kind: string; ready: boolean }[];
   game: { phase: string; started_at: string | null; dusk_done: boolean; final_deadline: string | null; gauge_offset: number; easter_egg_active: boolean; ending: unknown } | null;
   gauge: number;
   teams: { id: number; name: string; key: string | null; score: number; truth: boolean; autonomy: boolean; final_choice: string | null; members: number; missions_done: number }[];
@@ -32,6 +32,7 @@ export function GameAdminPage() {
   return (
     <main className="g-admin">
       <h1>사름제 운영</h1>
+      {ov.missions.filter((m) => !m.ready).map((m) => <p key={m.id} className="form-error" role="alert">⚠ {m.key}{m.seq} {m.title}: 문항이 비어 있어 학생이 통과할 수 없어요. 아래 '문구·정답·퀴즈 수정'에서 채워 주세요.</p>)}
       {msg && <p className={msg.ok ? "form-success" : "form-error"} role="status">{msg.text}</p>}
 
       <section className="g-card">
@@ -70,10 +71,34 @@ export function GameAdminPage() {
           <Adjust teams={ov.teams} onSubmit={(team_id, points, reason) => void run(() => post("adjust", { team_id, points, reason }), "점수를 조정했어요.")} />
           <Force ov={ov} onSubmit={(mission_id, team_id) => void run(() => post("force-complete", { mission_id, team_id }), "미션을 완료 처리했어요.", "이 미션을 강제로 완료 처리할까요? 점수가 지급돼요.")} />
         </section>
+        <CatReview festival={f} />
         <QrManager festival={f} missions={ov.missions} />
         <ContentEditor festival={f} missions={ov.missions} />
       </>}
     </main>
+  );
+}
+
+type Sight = { id: number; image_url: string; team: string; student: string; note: string };
+function CatReview({ festival }: { festival: number }) {
+  const [list, setList] = useState<Sight[]>([]);
+  const [err, setErr] = useState("");
+  const load = useCallback(() => api<Sight[]>(`/game/admin/${festival}/cat-sightings`).then(setList).catch((e) => setErr(e.message)), [festival]);
+  useEffect(() => { void load(); const t = setInterval(() => { if (!document.hidden) void load(); }, 10000); return () => clearInterval(t); }, [load]);
+  const decide = async (id: number, approve: boolean) => { try { await api(`/game/admin/${festival}/cat-sightings/${id}`, { approve }); } catch (e) { setErr(e instanceof Error ? e.message : "처리하지 못했어요."); } await load(); };
+  return (
+    <section className="g-card g-stack">
+      <h2>고양이 목격 제보 ({list.length})</h2>
+      {err && <p className="form-error">{err}</p>}
+      {list.length === 0 && <p className="g-muted">확인할 제보가 없어요.</p>}
+      {list.map((x) => (
+        <div key={x.id} className="g-stack">
+          <a href={x.image_url} target="_blank" rel="noreferrer"><img src={x.image_url} alt="제보 사진" loading="lazy" decoding="async" style={{ width: "100%", maxHeight: 280, objectFit: "cover", borderRadius: 12 }} /></a>
+          <p>{x.team} · {x.student}</p>
+          <div className="g-two"><button className="primary-action" onClick={() => void decide(x.id, true)}>승인 +100</button><button className="secondary-action" onClick={() => void decide(x.id, false)}>반려</button></div>
+        </div>
+      ))}
+    </section>
   );
 }
 

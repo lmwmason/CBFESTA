@@ -26,7 +26,7 @@ async fn upload(State(s): State<AppState>, AuthUser(u): AuthUser, Query(t): Quer
     if body.is_empty() || body.len() > limit { return Err(ApiError::bad(format!("파일은 {}MB 이하여야 합니다.", limit / 1_048_576))); }
     let p = parts(&t.path).ok_or_else(|| ApiError::bad("잘못된 파일 경로예요."))?;
     let allowed = match t.bucket.as_str() {
-        "avatars" => p[0] == u.to_string(),
+        "avatars" | "cat-sightings" => p[0] == u.to_string(),
         "team-logos" | "booth-assets" => {
             let id: i64 = p.get(1).and_then(|v| v.parse().ok()).ok_or_else(|| ApiError::bad("잘못된 파일 경로예요."))?;
             let f = if t.bucket == "team-logos" { "private.can_manage_team" } else { "private.can_manage_booth" };

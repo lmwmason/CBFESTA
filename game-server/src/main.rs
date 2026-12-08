@@ -4,6 +4,7 @@ mod db;
 mod error;
 mod game;
 mod limits;
+mod seed_files;
 mod routes;
 
 use axum::{Router, http::{HeaderValue, StatusCode}, routing::get};
@@ -62,6 +63,7 @@ async fn main() -> anyhow::Result<()> {
         sqlx::migrate!("./migrations").run(&pool).await?;
         tracing::info!("migrations applied");
     }
+    seed_files::restore(&pool, &config.upload_dir, &config.public_url).await;
     let cpus = std::thread::available_parallelism().map_or(2, |n| n.get());
     let state = AppState {
         pool, config: config.clone(), hash_slots: Arc::new(Semaphore::new(cpus)),
@@ -83,7 +85,7 @@ async fn main() -> anyhow::Result<()> {
     let app = Router::new()
         .route("/healthz", get(healthz))
         .nest_service("/files", files)
-        .nest("/api", routes::auth::router().merge(routes::game::router()).merge(routes::game_admin::router()).merge(routes::minigame::router()).merge(routes::db::router()).merge(routes::rpc::router()).merge(routes::realtime::router()).merge(routes::upload::router()))
+        .nest("/api", routes::auth::router().merge(routes::game::router()).merge(routes::game_admin::router()).merge(routes::minigame::router()).merge(routes::cats::router()).merge(routes::db::router()).merge(routes::rpc::router()).merge(routes::realtime::router()).merge(routes::upload::router()))
         .layer(cors)
         .layer(CompressionLayer::new())
         .layer(RequestBodyLimitLayer::new(12 * 1024 * 1024))

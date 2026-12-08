@@ -36,9 +36,9 @@ async fn overview(State(s): State<AppState>, AuthUser(u): AuthUser, Path(f): Pat
                                     (select count(*) from public.team_members m where m.team_id = t.id),
                                     (select count(*) from public.mission_progress p where p.team_id = t.id and p.status = 'done')
                              from public.teams t left join public.kingdom_state k on k.team_id = t.id where t.festival_id = $1 order by t.score desc, t.id").bind(f).fetch_all(&s.pool).await?;
-    let missions = sqlx::query("select id, kingdom_key, seq, title, kind from public.missions where festival_id = $1 order by kingdom_key, seq").bind(f).fetch_all(&s.pool).await?;
+    let missions = sqlx::query("select id, kingdom_key, seq, title, kind, (kind <> 'quiz' or jsonb_array_length(coalesce(secret_config->'answers', '[]')) > 0) from public.missions where festival_id = $1 order by kingdom_key, seq").bind(f).fetch_all(&s.pool).await?;
     Ok(Json(json!({
-        "missions": missions.iter().map(|m| json!({ "id": m.get::<i64, _>(0), "key": m.get::<String, _>(1), "seq": m.get::<i32, _>(2), "title": m.get::<String, _>(3), "kind": m.get::<String, _>(4) })).collect::<Vec<_>>(),
+        "missions": missions.iter().map(|m| json!({ "id": m.get::<i64, _>(0), "key": m.get::<String, _>(1), "seq": m.get::<i32, _>(2), "title": m.get::<String, _>(3), "kind": m.get::<String, _>(4), "ready": m.get::<bool, _>(5) })).collect::<Vec<_>>(),
         "game": state.as_ref().map(|r| json!({ "phase": r.get::<String, _>(0), "started_at": r.get::<Option<DateTime<Utc>>, _>(1), "dusk_done": r.get::<bool, _>(2), "final_deadline": r.get::<Option<DateTime<Utc>>, _>(3),
                                                "gauge_offset": r.get::<f64, _>(4), "easter_egg_active": r.get::<bool, _>(5), "ending": r.get::<Option<Value>, _>(6) })),
         "gauge": gauge(&s.pool, f).await?,

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { ArrowLeft, QrCode, Users } from "lucide-react";
-import { api } from "../../lib/supabase/client";
+import { api, supabase } from "../../lib/supabase/client";
 import { useAuth } from "../auth/auth-context";
 import { Live } from "./Live";
 import { useGameHome, type Mission } from "./api";
@@ -35,7 +35,7 @@ export function MissionPage() {
         <>
           {needGate && <section className="g-card"><p>먼저 현장에 붙은 QR을 스캔해 미션을 시작하세요.</p></section>}
           {!needGate && m.kind === "code" && <Code m={m} onDone={reload} />}
-          {!needGate && m.kind === "quiz" && <Quiz m={m} onDone={reload} />}
+          {!needGate && m.kind === "quiz" && <><Quiz m={m} onDone={reload} /><CatSighting /></>}
           {!needGate && m.kind === "equation" && <Equation m={m} onDone={reload} ready={(m.party ?? 0) >= need} />}
           {SCAN_KINDS.includes(m.kind ?? "") && <ScanProgress m={m} />}
           {LIVE_KINDS.includes(m.kind ?? "") && !needGate && <Live id={m.id} kind={m.kind ?? ""} onSolved={() => void reload()} />}
@@ -115,6 +115,39 @@ function Quiz({ m, onDone }: { m: Mission; onDone: () => Promise<void> }) {
       ))}
       {msg && <p className="g-error">{msg}</p>}
       <button className="primary-action g-sticky" disabled={busy || picked.filter((v) => v !== undefined).length < qs.length} onClick={() => void send()}>제출</button>
+    </section>
+  );
+}
+
+type Sighting = { id: number; status: string };
+const SIGHT_LABEL: Record<string, string> = { pending: "확인 중", approved: "+100점 지급", rejected: "반려" };
+/** 기획서 C-3: 실제 고양이를 발견해 사진을 올리면 운영진 확인 뒤 +100점. */
+function CatSighting() {
+  const { user } = useAuth();
+  const [list, setList] = useState<Sighting[]>([]);
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = () => api<Sighting[]>("/game/cat-sighting").then(setList).catch(() => undefined);
+  useEffect(() => { void load(); }, []);
+  const pick = async (file: File | undefined) => {
+    if (!file || !user) return;
+    setBusy(true); setMsg("");
+    try {
+      const path = `${user.id}/${Date.now()}.${file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg"}`;
+      const up = await supabase.storage.from("cat-sightings").upload(path, file);
+      if (up.error) throw new Error(up.error.message);
+      await api("/game/cat-sighting", { image_url: supabase.storage.from("cat-sightings").getPublicUrl(path).data.publicUrl });
+      setMsg("제보를 보냈어요. 운영진이 확인하면 +100점이 들어와요!"); await load();
+    } catch (e) { setMsg(e instanceof Error ? e.message : "보내지 못했어요."); }
+    setBusy(false);
+  };
+  return (
+    <section className="g-card g-stack">
+      <h2>고양이를 발견했나요? +100점</h2>
+      <p className="g-muted">2m 이상 떨어져서 플래시 없이 찍어 주세요. 쫓거나 만지거나 먹이를 주지 마세요.</p>
+      <label className="secondary-action g-file">{busy ? "올리는 중…" : "사진 올리기"}<input type="file" accept="image/*" capture="environment" hidden disabled={busy} onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} /></label>
+      {msg && <p role="status">{msg}</p>}
+      {list.slice(0, 5).map((x) => <p key={x.id} className="g-muted">제보 #{x.id} · {SIGHT_LABEL[x.status] ?? x.status}</p>)}
     </section>
   );
 }
