@@ -23,8 +23,8 @@ async fn mine(State(s): State<AppState>, AuthUser(user): AuthUser) -> ApiResult<
 
 async fn submit(State(s): State<AppState>, AuthUser(user): AuthUser, Json(b): Json<SightingBody>) -> ApiResult<Json<Value>> {
     let me = me_team(&s.pool, user).await?;
-    // Only photos we stored ourselves: a link to anywhere else would let a reviewer be sent off-site.
-    if !b.image_url.starts_with(&format!("{}/files/cat-sightings/", s.config.public_url)) || b.image_url.len() > 300 { return Err(ApiError::bad("사진을 다시 올려 주세요.")); }
+    // Only the student's own uploaded photos: a link elsewhere would send the reviewer off-site or reuse someone else's photo.
+    if !b.image_url.starts_with(&format!("{}/files/cat-sightings/{user}/", s.config.public_url)) || b.image_url.len() > 300 { return Err(ApiError::bad("사진을 다시 올려 주세요.")); }
     let note: String = b.note.unwrap_or_default().chars().take(200).collect();
     // Anyone can upload, so cap pending reports per student instead of letting one person flood the queue.
     let pending: i64 = sqlx::query_scalar("select count(*) from public.cat_sightings where user_id = $1 and status = 'pending'").bind(user).fetch_one(&s.pool).await?;
