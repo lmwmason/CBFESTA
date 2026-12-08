@@ -135,7 +135,7 @@ pub fn pipes_from_json(v: &Value) -> Option<[[Tile; N]; N]> {
 }
 
 // ---- similarity guess (B5) ----
-/// shortcut: a hand-written word list stands in for real embeddings (none is available offline). Unknown words fall back to a low character-overlap score; extend the list from play logs.
+/// Hand-tuned scores win over the model for the words players try first. Words in neither table fall back to a low character-overlap score.
 const LEXICON: [(&str, i32); 52] = [
     ("팔찌", 95), ("실팔찌", 90), ("붉은실", 85), ("빨간실", 85), ("실", 80), ("털실", 72), ("끈", 70), ("매듭", 68), ("인연", 66), ("장신구", 65), ("손목", 62),
     ("액세서리", 62), ("팥", 60), ("부적", 60), ("이음", 58), ("소원", 58), ("목걸이", 55), ("구슬", 55), ("뜨개질", 55), ("연결", 55), ("선물", 52), ("반지", 50),
@@ -144,9 +144,17 @@ const LEXICON: [(&str, i32); 52] = [
     ("바다", 12), ("눈", 10), ("학교", 8), ("고양이", 6), ("강아지", 5), ("사과", 5), ("컴퓨터", 3), ("자동차", 3),
 ];
 
+/// Word → score from a Korean sentence-embedding model (jhgan/ko-sroberta-multitask, run on a CBGPU GPU) over ~31k common words.
+/// Score = 99 * (1 - ln(rank)/ln(N)) by cosine to the answer concept, so scores read like a percentile. Regenerate with deploy/gpu/embed.py.
+static MODEL_SCORES: std::sync::OnceLock<std::collections::HashMap<&'static str, i32>> = std::sync::OnceLock::new();
+fn model_scores() -> &'static std::collections::HashMap<&'static str, i32> {
+    MODEL_SCORES.get_or_init(|| include_str!("../../data/similarity_b5.tsv").lines().filter_map(|l| { let (w, s) = l.split_once('\t')?; Some((w, s.trim().parse().ok()?)) }).collect())
+}
+
 pub fn similarity(answer: &str, guess: &str) -> (i32, bool) {
     if guess == answer { return (100, true); }
     if let Some((_, s)) = LEXICON.iter().find(|(w, _)| *w == guess) { return (*s, true); }
+    if let Some(s) = model_scores().get(guess) { return (*s.min(&94), true); }
     let shared = guess.chars().filter(|c| answer.contains(*c)).count() as i32;
     ((5 + shared * 10).min(25), false)
 }
@@ -208,7 +216,8 @@ mod tests {
     fn similarity_scores() {
         assert_eq!(similarity("팥찌", "팥찌"), (100, true));
         assert_eq!(similarity("팥찌", "팔찌"), (95, true));
-        let (s, known) = similarity("팥찌", "냉장고");
+        assert!(model_scores().len() > 20000);
+        let (s, known) = similarity("팥찌", "쀍쀍쀍");
         assert!(!known && s <= 25);
     }
 }
